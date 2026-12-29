@@ -1,6 +1,6 @@
 /**
- * Ban raw HTML in JSX — every lowercase (host) element, minus a stated
- * allowlist.
+ * Ban raw HTML in JSX — every lowercase (host) element, minus `<form>` and a
+ * stated allowlist.
  *
  * This is a rule for a directory that has committed to a component library
  * completely: page chrome comes from the library's layout components, structure
@@ -45,18 +45,23 @@
  * configurable — it has to name the library the reader is meant to use instead,
  * and this package does not know it.
  *
+ * WHY `form` IS BUILT IN. Submitting needs a native `<form>`, and component
+ * libraries leave it to the caller: Astryx's `FormLayout` is layout only, and
+ * its docs say to wrap it in one. That holds in any directory this rule is
+ * switched on for, so the exception lives here and not in each config. The
+ * configured `allow` adds to it and cannot remove it.
+ *
  * THE ALLOWLIST IS THE RULE'S REAL CONTENT, and it should be read as a document
  * rather than a setting. Each entry is a claim that the library has no
  * equivalent *and* that the host element is unavoidable. In the codebase this
- * was written for the whole list is five, and it is worth seeing the shape of
- * the reasons because they are the standard a sixth entry has to meet:
+ * was written for the whole list is four, and it is worth seeing the shape of
+ * the reasons because they are the standard a fifth entry has to meet:
  *   html, body — a Next root layout must render them; there is nowhere else
  *     the document element can come from.
- *   form       — a Server Action submits through a native `<form action>`. The
- *     library's `FormLayout` is layout, not a submitting form.
  *   input      — `<input type="hidden">` is the only way to carry a value into
- *     that submission. Visible inputs still use the library's `TextInput`, and
- *     a raw visible `<input>` would be an obvious anomaly in review.
+ *     a native form submission. Visible inputs still use the library's
+ *     `TextInput`, and a raw visible `<input>` would be an obvious anomaly in
+ *     review.
  *   meta       — document metadata is not UI, so no component library should
  *     have a component for it.
  * An allowlist that grows without reasons of that kind is the ban switched off
@@ -87,6 +92,9 @@
  *   - Fragments (`<>…</>`) are not host elements and are unaffected.
  */
 
+/** Permitted in every configuration; see WHY `form` IS BUILT IN. */
+const BUILT_IN = ["form"];
+
 /**
  * The tag name, if this opening element is a host element — otherwise null.
  *
@@ -110,12 +118,9 @@ function hostTagName(opening) {
  * whole list can tell immediately whether to argue for an addition or to go and
  * find the component.
  */
-function buildSuffix(allow, docs) {
-  const permitted =
-    allow.length === 0
-      ? " No host element is permitted here."
-      : ` The host elements permitted here, each for a stated reason, are ${allow.map((tag) => `\`<${tag}>\``).join(", ")}.`;
-  return `${permitted}${docs ? ` See ${docs}.` : ""}`;
+function buildSuffix(permitted, docs) {
+  const tags = [...permitted].map((tag) => `\`<${tag}>\``).join(", ");
+  return ` Host elements permitted here, each for a stated reason: ${tags}.${docs ? ` See ${docs}.` : ""}`;
 }
 
 export default {
@@ -124,7 +129,7 @@ export default {
       {
         type: "object",
         properties: {
-          /** Host elements this glob permits. Every entry needs a reason. */
+          /** Host elements this glob permits besides `form`, which always is. Every entry needs a reason. */
           allow: { type: "array", items: { type: "string" }, uniqueItems: true },
           /** The component library to name in the message, e.g. "@astryxdesign/core". */
           library: { type: "string" },
@@ -138,9 +143,9 @@ export default {
 
   create(context) {
     const { allow = [], library, docs } = context.options[0] ?? {};
-    const permitted = new Set(allow);
+    const permitted = new Set([...BUILT_IN, ...allow]);
     const target = library ? `a component from \`${library}\`` : "a component from this directory's library";
-    const suffix = buildSuffix(allow, docs);
+    const suffix = buildSuffix(permitted, docs);
 
     return {
       JSXOpeningElement(node) {

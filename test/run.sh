@@ -22,6 +22,7 @@ EXPECTED_LOCALE_VIOLATIONS=15
 EXPECTED_STYLE_VIOLATIONS=12
 EXPECTED_WIDTH_VIOLATIONS=16
 EXPECTED_HOST_VIOLATIONS=16
+EXPECTED_FORM_VIOLATIONS=1
 EXPECTED_COMMENT_VIOLATIONS=10
 EXPECTED_COMMENT_JS_VIOLATIONS=3
 EXPECTED_DATE_COMPARE_VIOLATIONS=26
@@ -54,6 +55,15 @@ expect() {
   local label="$1" actual="$2" want="$3"
   echo "    $label: got $actual, want $want"
   [ "$actual" -eq "$want" ] || fail "$label"
+}
+
+expect_message() {
+  local file="$1" want="$2" out
+  out="$(mktemp)"
+  "${OXLINT[@]}" "$file" >"$out" 2>&1 || true
+  echo "    $(basename "$file"): message contains '$want'"
+  grep -qF -- "$want" "$out" || fail "$(basename "$file") message, got: $(cat "$out")"
+  rm -f "$out"
 }
 
 echo "==> the shared corpus"
@@ -114,8 +124,19 @@ expect "width-clean.tsx     " "$(ox_count test/fixtures/width-clean.tsx)" 0
 echo "==> no-host-elements: every host element, including tags newer than most raw-HTML bans"
 expect "host-violations.tsx" "$(ox_count test/fixtures/host-violations.tsx)" "$EXPECTED_HOST_VIOLATIONS"
 
-echo '==> ...and does NOT fire on the allowlist, components, member expressions, fragments, or HTML in a string'
+echo '==> ...and does NOT fire on the allowlist, `<form>`, components, member expressions, fragments, or HTML in a string'
 expect "host-clean.tsx     " "$(ox_count test/fixtures/host-clean.tsx)" 0
+
+echo '==> ...nor on `<form>`, whether `allow` is absent, empty, or lists it again, while the `<div>` around it still reports'
+for name in no-options empty-allow listed; do
+  expect "form-$name.tsx" "$(ox_count "test/fixtures/form-$name.tsx")" "$EXPECTED_FORM_VIOLATIONS"
+done
+
+echo '==> ...and the message lists `<form>` once, ahead of the configured tags'
+expect_message test/fixtures/form-no-options.tsx 'each for a stated reason: `<form>`.'
+expect_message test/fixtures/form-empty-allow.tsx 'each for a stated reason: `<form>`.'
+expect_message test/fixtures/form-listed.tsx 'each for a stated reason: `<form>`, `<input>`.'
+expect_message test/fixtures/host-violations.tsx 'each for a stated reason: `<form>`, `<html>`, `<body>`.'
 
 # Off at the top level like `no-host-elements`, and for the same reason — it
 # encodes a decision a directory took. Every other fixture in this suite is
