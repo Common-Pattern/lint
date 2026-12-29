@@ -20,6 +20,14 @@ export const RootLayout = () => (
   </html>
 );
 
+// `<form>` is permitted by the rule itself. The `allow` configured here does
+// not list it, and adds to the built-in set rather than replacing it.
+export const Submitting = () => (
+  <form>
+    <Stack />
+  </form>
+);
+
 // Components, which is the entire point of the rule.
 export const Composed = () => (
   <Card>

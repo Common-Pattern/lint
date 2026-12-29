@@ -46,6 +46,24 @@
       }
     },
     {
+      "files": ["**/form-no-options.tsx"],
+      "rules": {
+        "common-pattern/no-host-elements": "error"
+      }
+    },
+    {
+      "files": ["**/form-empty-allow.tsx"],
+      "rules": {
+        "common-pattern/no-host-elements": ["error", { "allow": [] }]
+      }
+    },
+    {
+      "files": ["**/form-listed.tsx"],
+      "rules": {
+        "common-pattern/no-host-elements": ["error", { "allow": ["form", "input"] }]
+      }
+    },
+    {
       "files": ["**/date-compare-*.ts"],
       "rules": {
         "common-pattern/no-date-string-comparison": ["error", { "functions": ["orgToday"], "properties": ["date", "createdAt"] }]

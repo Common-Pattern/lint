@@ -42,7 +42,7 @@ them, and nothing else.
 | [`no-zoneless-locale-format`](#no-zoneless-locale-format) | rendering a date with no explicit `timeZone` |
 | [`no-style-prop`](#no-style-prop) | the JSX `style` prop, in any spelling |
 | [`no-pinned-width`](#no-pinned-width) | `width`/`maxWidth`/`minWidth` set to a fixed measure |
-| [`no-host-elements`](#no-host-elements) | raw HTML in JSX — every lowercase element, minus an allowlist |
+| [`no-host-elements`](#no-host-elements) | raw HTML in JSX — every lowercase element, minus `<form>` and an allowlist |
 | [`no-comments`](#no-comments) | comments — every `//`, `/* */` and JSDoc block, minus what the toolchain reads |
 
 ### `no-utc-calendar-day`
@@ -630,8 +630,8 @@ before the file arrives, so banning it would trade a layout pin for layout shift
 
 ### `no-host-elements`
 
-Bans raw HTML in JSX — every lowercase (host) element, minus a stated
-allowlist.
+Bans raw HTML in JSX — every lowercase (host) element, minus `<form>` and a
+stated allowlist.
 
 This one is for a directory that has committed to a component library
 *completely*: page chrome from the library's layout components, structure from
@@ -657,8 +657,9 @@ reader should use instead, which this package cannot know.
       "rules": {
         "common-pattern/no-host-elements": ["error", {
           // Every entry is a claim that the library has no equivalent AND that
-          // the host element is unavoidable. Read it as a document.
-          "allow": ["html", "body", "form", "input", "meta"],
+          // the host element is unavoidable. Read it as a document. `form` is
+          // always permitted and needs no entry.
+          "allow": ["html", "body", "input", "meta"],
           "library": "@astryxdesign/core",
           "docs": "web/CLAUDE.md"
         }]
@@ -689,17 +690,21 @@ entirely different things, and so do `<foo.bar>` (a component reference, always)
 and `<foo>` (the DOM, always). No pattern over source text decides that. The
 parser already has.
 
+**`<form>` is built in.** Submitting needs a native `<form>`, and component
+libraries leave it to the caller: Astryx's `FormLayout` is layout only, and its
+docs say to wrap it in one. The configured `allow` adds to it and cannot remove
+it.
+
 **The allowlist is the rule's real content.** In the codebase this was written
-for it is five entries, and the shape of the reasons is the standard a sixth has
+for it is four entries, and the shape of the reasons is the standard a fifth has
 to meet: `html`/`body` because a Next root layout must render the document
-element and there is nowhere else to get it; `form` because a Server Action
-submits through a native `<form action>` and the library's `FormLayout` is
-layout, not a submitting form; `input` because `<input type="hidden">` is the
-only way to carry a value into that submission, while every visible input still
-uses the library's `TextInput`; `meta` because document metadata is not UI, so no
-component library should have a component for it. An allowlist that grows
-without reasons of that kind is the ban switched off one tag at a time — worse
-than no rule, because the config still reads as though something is enforced.
+element and there is nowhere else to get it; `input` because
+`<input type="hidden">` is the only way to carry a value into a native form
+submission, while every visible input still uses the library's `TextInput`;
+`meta` because document metadata is not UI, so no component library should have a
+component for it. An allowlist that grows without reasons of that kind is the ban
+switched off one tag at a time — worse than no rule, because the config still
+reads as though something is enforced.
 
 **Holes it leaves.** `React.createElement("div")` is not caught: the tag is a
 string argument, so this rule never sees it. `dangerouslySetInnerHTML` is not
@@ -903,7 +908,7 @@ pnpm install
 pnpm test
 ```
 
-Twenty fixtures:
+Twenty-three fixtures:
 
 | fixture | asserts |
 | --- | --- |
@@ -922,7 +927,10 @@ Twenty fixtures:
 | `width-violations.tsx` | 16 — pixels, absolute and font-relative units, and hoisted constants |
 | `width-clean.tsx` | 0 — relative units, intrinsic keywords, host elements, grid reflow floors |
 | `host-violations.tsx` | 16 — every host element, including tags newer than most raw-HTML bans |
-| `host-clean.tsx` | 0 — the allowlist, components, member expressions, fragments, HTML in a string |
+| `host-clean.tsx` | 0 — the allowlist, `<form>`, components, member expressions, fragments, HTML in a string |
+| `form-no-options.tsx` | 1 — the `<div>` around a `<form>`, with no options |
+| `form-empty-allow.tsx` | 1 — the same, with an empty `allow` |
+| `form-listed.tsx` | 1 — the same, with `form` listed in `allow` as well |
 | `comments-violations.tsx` | 10 — every shape, including the JSX container and a JSDoc type tag in TypeScript |
 | `comments-violations.mjs` | 3 — prose in a JavaScript file, where only type-carrying tags are exempt |
 | `comments-clean.tsx` | 0 — directives, pragmas, licence banners, and comment-shaped text in a string, template or regex |
